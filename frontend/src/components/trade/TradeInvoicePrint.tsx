@@ -73,9 +73,10 @@ function WaIcon() {
         </svg>
     );
 }
-/* Easypaisa monogram (the "e" logo). */
+/* Easypaisa monogram (the "e" logo), the same size as the WhatsApp icon. maxWidth 'none':
+   the global `img { max-width: 100% }` would shrink it to nothing in the zero-width margin box it hangs in. */
 function EpIcon() {
-    return <img src="/brand/easypaisa.png" alt="Easypaisa" loading="eager" style={{ width: '3.6mm', height: '3.6mm', flexShrink: 0, display: 'block' }} />;
+    return <img src="/brand/easypaisa.png" alt="Easypaisa" loading="eager" style={{ width: '3.6mm', height: '3.6mm', maxWidth: 'none', flexShrink: 0, display: 'block' }} />;
 }
 
 type Profile = { proprietor: string; phones: string; easypaisa: string; contact_no: string; whatsapp: string; acct_no?: string;
