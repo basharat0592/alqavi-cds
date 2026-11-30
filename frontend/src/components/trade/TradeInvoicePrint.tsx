@@ -73,6 +73,15 @@ function WaIcon() {
         </svg>
     );
 }
+/* Easypaisa mark: its green rounded square with a white "e". */
+function EpIcon() {
+    return (
+        <svg viewBox="0 0 24 24" aria-label="Easypaisa" style={{ width: '3.6mm', height: '3.6mm', flexShrink: 0, display: 'block' }}>
+            <rect x="1" y="1" width="22" height="22" rx="6" fill="#00A651" />
+            <path fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" d="M7.2 12.4h9.4a4.8 4.8 0 1 0-1.6 3.9" />
+        </svg>
+    );
+}
 
 type Profile = { proprietor: string; phones: string; easypaisa: string; contact_no: string; whatsapp: string; acct_no?: string;
     bank_name?: string; bank_title?: string; easypaisa_name?: string; distribution_detail?: string };
@@ -648,11 +657,13 @@ function Sheet({ inv, paper, prices = true }: { inv: Invoice; paper: { w: number
                         <div style={{ fontWeight: 600 }}>{pf.proprietor}</div>
                         <div>{region.name} Region</div>
                         <div style={{ marginTop: '0.8mm', fontVariantNumeric: 'tabular-nums', lineHeight: 1.5 }}>
-                            <div>
-                                <span style={{ color: '#333' }}>Easypaisa: </span>
+                            {/* The Easypaisa mark hangs in the margin like the WhatsApp one; the name sits on the line below. */}
+                            <div className="relative flex items-center">
+                                <span style={{ position: 'absolute', right: '100%', marginRight: '1mm', top: '50%', transform: 'translateY(-50%)' }}><EpIcon /></span>
+                                <span style={{ color: '#333' }}>Easypaisa:&nbsp;</span>
                                 <b style={{ fontSize: fs(8.6), fontWeight: 800 }}>{pf.easypaisa || '—'}</b>
-                                {pf.easypaisa_name && <span style={{ fontSize: fs(6.5), fontWeight: 400, color: '#444' }}> ({pf.easypaisa_name})</span>}
                             </div>
+                            {pf.easypaisa_name && <div style={{ fontSize: fs(6.5), fontWeight: 400, color: '#444', lineHeight: 1.2 }}>({pf.easypaisa_name})</div>}
                             {/* The logo hangs in the margin so "Contact:" lines up with "Easypaisa:". */}
                             <div className="relative flex items-center">
                                 <span style={{ position: 'absolute', right: '100%', marginRight: '1mm', top: '50%', transform: 'translateY(-50%)' }}><WaIcon /></span>
