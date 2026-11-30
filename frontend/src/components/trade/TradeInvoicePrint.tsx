@@ -73,14 +73,9 @@ function WaIcon() {
         </svg>
     );
 }
-/* Easypaisa mark: its green rounded square with a white "e". */
+/* Easypaisa monogram (the "e" logo). */
 function EpIcon() {
-    return (
-        <svg viewBox="0 0 24 24" aria-label="Easypaisa" style={{ width: '3.6mm', height: '3.6mm', flexShrink: 0, display: 'block' }}>
-            <rect x="1" y="1" width="22" height="22" rx="6" fill="#00A651" />
-            <path fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" d="M7.2 12.4h9.4a4.8 4.8 0 1 0-1.6 3.9" />
-        </svg>
-    );
+    return <img src="/brand/easypaisa.png" alt="Easypaisa" loading="eager" style={{ width: '3.6mm', height: '3.6mm', flexShrink: 0, display: 'block' }} />;
 }
 
 type Profile = { proprietor: string; phones: string; easypaisa: string; contact_no: string; whatsapp: string; acct_no?: string;
