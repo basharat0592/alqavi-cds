@@ -1950,6 +1950,8 @@ CATEGORIES = [
     ('408', '408-Day Closing / Business', [
         ('business_summary', 'Business Summary (what the business is worth)', [F_D], 'rpt_balance_sheet'),
         ('credit_saleman', 'Market Credit by Saleman', [F_D, F_S, F_A], 'rpt_account_balances'),
+        ('credit_company', 'Company Credit (Saleman-wise)', [F_D, F_S, F_A, 'find?:company'], 'rpt_account_balances'),
+        ('credit_company_detail', 'Company Credit Detail (Saleman > Shop > Bills)', [F_D, F_S, F_A, 'find?:company'], 'rpt_account_balances'),
         None,
         ('load_sheet', 'Load Sheet (Saleman Stock Issue Summary)', [F_D, F_S, F_A], 'rpt_delivery_challan'),
         ('return_summary', 'Return Summary (for the godown)', [F_D, F_S], 'rpt_sale_return'),
@@ -1960,7 +1962,7 @@ CATEGORIES = [
         ('saleman_profit', 'Saleman-wise Sale and Profit', [F_D, F_S, F_A], 'rpt_profit_loss'),
     ]),
 ]
-from .trade_closing import (r_business_summary, r_credit_saleman, r_daily_cash_flow, r_load_sheet,  # noqa: E402
+from .trade_closing import (r_business_summary, r_credit_company, r_credit_company_detail, r_credit_saleman, r_daily_cash_flow, r_load_sheet,  # noqa: E402
                             r_return_summary, r_saleman_day_closing, r_saleman_profit)
 _EXTRA = {
     'po_date': _mk_pur('K', 'date'), 'po_invoice': _mk_pur('K', 'invoice'), 'po_supplier': _mk_pur('K', 'supplier'),

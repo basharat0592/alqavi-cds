@@ -170,6 +170,110 @@ def r_credit_saleman(ctx):
                 subtitle=f'As on {_dmy(upto)}' + (' · selected areas' if ctx.areas else ''))
 
 
+# ───────────────────────── Company credit (company × saleman × shop) ─────────────────────────
+# What the market still owes for each company's goods — the companies ask for it. Each bill
+# owed is shared out to the companies by the value of its lines; the From date limits the
+# bills by their date ("date-wise"), the To date is the day the dues are worked out on.
+
+def _company_credit(ctx):
+    """[(company, saleman_id, acc, bill, owed_for_company)] and the old balances (no bill / company)."""
+    from .models import OrderItem
+    from .trade_dues import customer_dues
+    upto = ctx.dto or datetime.date.today()
+    dues = customer_dues(ctx.user, upto=upto)
+    if ctx.areas:
+        dues = {k: v for k, v in dues.items() if v['acc'].area_id in ctx.areas}
+    bills = [(d['acc'], b) for d in dues.values() for b in d['bills']
+             if (not ctx.dfrom or b['date'] >= ctx.dfrom) and (not ctx.staff or str(b['staff']) == str(ctx.staff))]
+    tot, part = defaultdict(lambda: Z), defaultdict(lambda: defaultdict(lambda: Z))
+    co = 'product__stock__product__company'
+    for oid, cname, pr, q, disc in OrderItem.objects.filter(order_id__in=[b['id'] for _, b in bills]).values_list(
+            'order_id', f'{co}__name', 'price', 'quantity', 'discount'):
+        v = _d(pr) * (q or 0) - _d(disc)
+        tot[str(oid)] += v
+        part[str(oid)][cname or '(No company)'] += v
+    out = []
+    for acc, b in bills:
+        t = tot.get(b['id'], Z)
+        shares = part.get(b['id']) or {'(No company)': t or Decimal('1')}
+        for cname, v in shares.items():
+            if ctx.company_name and cname != ctx.company_name:
+                continue
+            owed = (b['owed'] * (v / (t or v or Decimal('1')))).quantize(Decimal('0.01'))
+            if owed >= HALF:
+                out.append((cname, b['staff'], acc, b, owed))
+    old = [] if (ctx.company or ctx.staff or ctx.dfrom) else [(d['acc'], d['opening']) for d in dues.values() if d['opening'] >= HALF]
+    return out, old, upto
+
+
+def _credit_sub(ctx, upto):
+    return (f'Credit as on {_dmy(upto)}' + (f' · bills from {_dmy(ctx.dfrom)}' if ctx.dfrom else ' · all bills')
+            + (f' · {ctx.company_name}' if ctx.company_name else '') + (' · selected areas' if ctx.areas else ''))
+
+
+def r_credit_company(ctx):
+    """Company → saleman: shops, bills, credit (late / not due)."""
+    names = _staff_names(ctx)
+    rows_in, old, upto = _company_credit(ctx)
+    agg = defaultdict(lambda: defaultdict(lambda: [set(), 0, Z, Z]))
+    for cname, sid, acc, b, owed in rows_in:
+        a = agg[cname][sid]
+        a[0].add(acc.pk); a[1] += 1; a[2] += owed
+        if b['late_days'] > 0:
+            a[3] += owed
+    rows, T = [], [0, Z, Z]
+    for cname in sorted(agg, key=lambda c: -sum(x[2] for x in agg[c].values())):
+        rows.append(R(cname, '', '', '', '', t='g'))
+        s = [set(), 0, Z, Z]
+        for sid, (cs, n, owed, late) in sorted(agg[cname].items(), key=lambda x: -x[1][2]):
+            rows.append(R(names.get(str(sid), '(no saleman)'), len(cs), n, _f(owed), _f(late)))
+            s[0] |= cs; s[1] += n; s[2] += owed; s[3] += late
+        rows.append(R(f'Total {cname}', len(s[0]), s[1], _f(s[2]), _f(s[3]), t='s'))
+        T[0] += s[1]; T[1] += s[2]; T[2] += s[3]
+    if old:
+        v = sum((x for _, x in old), Z)
+        rows.append(R('Old balances (before these bills, company not known)', len(old), '', _f(v), _f(v), t='p'))
+        T[1] += v; T[2] += v
+    return _out('Company Credit (Saleman-wise)', ctx, [('Company / Saleman', 'l'), ('Shops', 'r'), ('Bills', 'r'), ('Credit', 'r'), ('Late (15+ days)', 'r')],
+                rows or [R('Nothing owed.', '', '', '', '')], ['Grand Total', '', T[0], _f(T[1]), _f(T[2])], subtitle=_credit_sub(ctx, upto))
+
+
+def r_credit_company_detail(ctx):
+    """Company → saleman → shop → each bill (date-wise), for the company or the booker to see."""
+    names = _staff_names(ctx)
+    rows_in, old, upto = _company_credit(ctx)
+    tree = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
+    for cname, sid, acc, b, owed in rows_in:
+        tree[cname][sid][acc].append((b, owed))
+    rows, T = [], Z
+    for cname in sorted(tree, key=str.lower):
+        rows.append(R(cname, '', '', '', '', '', t='g'))
+        ct = Z
+        for sid in sorted(tree[cname], key=lambda s: names.get(str(s), '~').lower()):
+            rows.append(R(f'Saleman: {names.get(str(sid), "(no saleman)")}', '', '', '', '', '', t='g'))
+            st = Z
+            for acc in sorted(tree[cname][sid], key=lambda a: a.name.lower()):
+                items = sorted(tree[cname][sid][acc], key=lambda x: x[0]['date'])
+                sub = sum((o for _, o in items), Z)
+                rows.append(R(f'{acc.acc_id} {acc.name}', acc.area.name if acc.area_id else '', acc.cell_no or '', '', '', _f(sub), t='s'))
+                for b, owed in items:
+                    rows.append(R(f'   {b["no"]}', _dmy(b['date']), _dmy(b['due']), f'{b["late_days"]} days late' if b['late_days'] else 'not due yet',
+                                  _f(b['net']), _f(owed), t='p' if b['late_days'] else None))
+                st += sub
+            rows.append(R(f'Total {names.get(str(sid), "(no saleman)")}', '', '', '', '', _f(st), t='s'))
+            ct += st
+        rows.append(R(f'Total {cname}', '', '', '', '', _f(ct), t='s'))
+        T += ct
+    if old:
+        rows.append(R('Old balances (before these bills, company not known)', t='g'))
+        for acc, v in sorted(old, key=lambda x: -x[1]):
+            rows.append(R(f'{acc.acc_id} {acc.name}', acc.area.name if acc.area_id else '', acc.cell_no or '', '', '', _f(v)))
+            T += v
+    return _out('Company Credit Detail (Saleman → Shop → Bills)', ctx,
+                [('Shop / Bill', 'l'), ('Area / Bill Date', 'l'), ('Cell / Due Date', 'l'), ('Late', 'l'), ('Bill Amount', 'r'), ('Credit', 'r')],
+                rows or [R('Nothing owed.', '', '', '', '', '')], ['Grand Total', '', '', '', '', _f(T)], subtitle=_credit_sub(ctx, upto))
+
+
 # ───────────────────────── Load sheet / return summary ─────────────────────────
 
 def r_load_sheet(ctx):

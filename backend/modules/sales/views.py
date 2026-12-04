@@ -695,8 +695,11 @@ class OrderViewSet(BranchScopedQuerysetMixin, viewsets.ModelViewSet):
         shared out by each company's amount; each invoice's previous balance
         carries on from the one before. All are saved, or none.
         -> {bill_ref, invoices: [{id, tracking_id, company, net, cash, card}]}"""
+        from .trade_checks import NeedsConfirm
         try:
             out = self.save_bill(request, request.data)
+        except NeedsConfirm as e:   # over the credit limit / sold below cost: the user confirms, then it is sent again
+            return Response({'detail': str(e), 'confirm': e.code}, status=status.HTTP_409_CONFLICT)
         except ValueError as e:
             return Response({'detail': str(e)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(out, status=status.HTTP_201_CREATED)
@@ -726,6 +729,8 @@ class OrderViewSet(BranchScopedQuerysetMixin, viewsets.ModelViewSet):
             raise ValueError('Amounts cannot be negative.')
         if cash + card > total + Decimal('0.005'):
             raise ValueError('Paid Cash and Paid by Card are more than the Net Amount.')
+        from .trade_checks import check_bill
+        check_bill(request.user, d, items, prods, total, cash + card)
         # Cash + card per invoice by its share, then the cash part of it; card = the rest.
         pays = share(cash + card, nets)
         cashes = share(cash, nets)

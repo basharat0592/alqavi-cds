@@ -193,6 +193,16 @@ CUSTOMER_GROUP = 1202   # Accounts Receivables
 SUPPLIER_GROUP = 2201   # Account Payables
 
 
+def _limit(v):
+    """A credit limit from the form: a positive amount, else no limit."""
+    from decimal import Decimal, InvalidOperation
+    try:
+        x = Decimal(str(v).replace(',', '').strip()) if v not in (None, '') else None
+    except (InvalidOperation, ValueError):
+        return None
+    return x if x and x > 0 else None
+
+
 def _ledger_row(a):
     g = a.group
     l2 = g.parent
@@ -205,6 +215,7 @@ def _ledger_row(a):
         'area': a.area_id, 'area_name': a.area.name if a.area_id else None,
         'cell_no': a.cell_no, 'contact_person': a.contact_person, 'address': a.address, 'status': a.status,
         'customer': a.customer_id, 'supplier': str(a.supplier_id) if a.supplier_id else None,
+        'credit_limit': float(a.credit_limit) if a.credit_limit else None,
     }
 
 
@@ -310,7 +321,7 @@ class LedgerAccountViewSet(viewsets.ViewSet):
             acc = LedgerAccount.objects.create(
                 acc_id=acc_id, name=name, group=group, area=area, cell_no=cell,
                 contact_person=contact, address=address, status=st, customer=customer, supplier=supplier,
-                tenant_id=tenant_id,
+                tenant_id=tenant_id, credit_limit=_limit(d.get('credit_limit')),
             )
         out = _ledger_row(acc)
         if customer:
@@ -340,6 +351,8 @@ class LedgerAccountViewSet(viewsets.ViewSet):
             acc.area = Area.objects.filter(id=d.get('area')).first() if d.get('area') else None
         if d.get('status'):
             acc.status = 'inactive' if str(d.get('status')).lower() == 'inactive' else 'active'
+        if 'credit_limit' in d:
+            acc.credit_limit = _limit(d.get('credit_limit'))
         with transaction.atomic():
             acc.save()
             active = acc.status == 'active'

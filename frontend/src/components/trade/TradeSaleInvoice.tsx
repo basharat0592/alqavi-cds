@@ -1004,7 +1004,7 @@ export default function TradeSaleInvoice({ mode = 'invoice' }: { mode?: 'invoice
        Opened from Find Customer with Assets › Current assets › Accounts
        Receivables preselected, so a new account is a customer by default. */
     const CUSTOMER_GROUP = 1202;
-    const EMPTY_COA = { main: '', l2: '', l3: '', name: '', cell: '', contact: '', address: '', area: '', status: '' };
+    const EMPTY_COA = { main: '', l2: '', l3: '', name: '', cell: '', contact: '', address: '', area: '', status: '', limit: '' };
     const [addingCust, setAddingCust] = useState(false);
     const [coa, setCoa] = useState({ ...EMPTY_COA });
     const [groups, setGroups] = useState<{ code: number; name: string; level: number; parent: number | null }[]>([]);
@@ -1127,7 +1127,7 @@ export default function TradeSaleInvoice({ mode = 'invoice' }: { mode?: 'invoice
         setCoaV({
             main: String(a.main ?? ''), l2: String(a.level2 ?? ''), l3: String(a.group ?? ''),
             name: a.name || '', cell: a.cell_no || '', contact: a.contact_person || '', address: a.address || '',
-            area: a.area ? String(a.area) : '', status: a.status || '',
+            area: a.area ? String(a.area) : '', status: a.status || '', limit: a.credit_limit ? String(a.credit_limit) : '',
         });
     };
 
@@ -1144,7 +1144,7 @@ export default function TradeSaleInvoice({ mode = 'invoice' }: { mode?: 'invoice
         try {
             const { data } = await api.patch(`v1/company/ledger-accounts/${coaSel.id}/`, {
                 name: coaV.name.trim(), cell_no: coaV.cell.trim(), contact_person: coaV.contact.trim(), address: coaV.address.trim(),
-                area: coaV.area || null, status: coaV.status || coaSel.status,
+                area: coaV.area || null, status: coaV.status || coaSel.status, credit_limit: coaV.limit.trim() || null,
             });
             setCoaList((l) => (l || []).map((x) => (x.id === data.id ? data : x)));
             setCoaSel(data);
@@ -1329,6 +1329,13 @@ export default function TradeSaleInvoice({ mode = 'invoice' }: { mode?: 'invoice
                     <option value="active">Active</option>
                     <option value="inactive">Inactive</option>
                 </select>
+                {/* Customers: the most they may owe; a sale invoice over it asks before saving. */}
+                {f.l3 === String(CUSTOMER_GROUP) && <>
+                    <span className={LABEL}>Credit Limit</span>
+                    <input value={f.limit} onChange={(e) => setF((c) => ({ ...c, limit: e.target.value.replace(/[^\d.]/g, '') }))} inputMode="decimal"
+                        placeholder="No limit" title="The most this customer may owe. Blank = no limit." className={`${EDIT} w-full text-right`} />
+                    <span className="col-span-4 text-[12px] font-semibold text-slate-500">A sale that takes the balance over this asks before saving.</span>
+                </>}
             </div>
         </fieldset>
     );
@@ -1367,7 +1374,7 @@ export default function TradeSaleInvoice({ mode = 'invoice' }: { mode?: 'invoice
         setSavingCust(true);
         try {
             const { data } = await api.post('v1/company/ledger-accounts/', {
-                group: coa.l3, name, cell_no: coa.cell.trim(), contact_person: coa.contact.trim(), address: coa.address.trim(),
+                group: coa.l3, name, cell_no: coa.cell.trim(), contact_person: coa.contact.trim(), address: coa.address.trim(), credit_limit: coa.limit.trim() || null,
                 area: coa.area || null, status: coa.status || 'active',
             });
             toast.success(`Account ${data.acc_id} — ${name} saved.`);
@@ -2079,7 +2086,8 @@ export default function TradeSaleInvoice({ mode = 'invoice' }: { mode?: 'invoice
     ].filter(Boolean) as string[];
     const saveHint = saveMissing.length ? `To save, fill in: ${saveMissing.join(', ')}` : 'Save the invoice';
 
-    const saveInvoice = async (print: boolean, prices = true) => {
+    // allow: the user's OK to an item sold below cost / the customer going over the credit limit.
+    const saveInvoice = async (print: boolean, prices = true, allow: { allow_below_cost?: boolean; allow_over_limit?: boolean } = {}) => {
         if (saving) return;
         if (saveMissing.length) { toast.error(saveHint); return; }
         if (paid > netAmount + 0.001) { toast.error('Paid Cash is more than the Net Amount.'); return; }
@@ -2111,6 +2119,7 @@ export default function TradeSaleInvoice({ mode = 'invoice' }: { mode?: 'invoice
                 seller_name: sellerName.trim(),
                 buyer_name: buyerName.trim(),
                 sale_date: backDate ? saleDate : today(),
+                ...allow,
                 items: lines.map((l) => ({
                     id: l.productId, batch_id: l.batchId,
                     quantity: l.qty, bonus_quantity: l.bonus, price: l.tp,
@@ -2167,6 +2176,12 @@ export default function TradeSaleInvoice({ mode = 'invoice' }: { mode?: 'invoice
         } catch (err: any) {
             printWin?.close();
             const d = err?.response?.data;
+            // Sold below cost / over the credit limit: ask, and save again on Yes.
+            if (err?.response?.status === 409 && (d?.confirm === 'below_cost' || d?.confirm === 'over_limit')) {
+                const flag = d.confirm === 'below_cost' ? 'allow_below_cost' : 'allow_over_limit';
+                setAsk({ msg: String(d.detail), yes: () => { setTimeout(() => saveInvoice(print, prices, { ...allow, [flag]: true }), 0); } });
+                return;
+            }
             const msg = typeof d === 'string' ? d : (d?.detail || d?.error || (Array.isArray(d) ? d[0] : Object.values(d || {})[0]) || 'Could not save the invoice.');
             toast.error(String(msg), { duration: 6000 });
         } finally { setSaving(false); }

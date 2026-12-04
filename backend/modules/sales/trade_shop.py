@@ -220,7 +220,7 @@ class OnlineOrderViewSet(viewsets.ViewSet):
                     'phone_number': o.phone_number or 'N/A', 'notes': f'Online order {o.tracking_id}', 'status': 'DELIVERED',
                     'payment_method': 'SHOP', 'discount': 0, 'shipping_cost': 0, 'staff': staff.id if staff else None,
                     'prev_balance': str(account_balance(acc, request.user)), 'paid': 0, 'card': 0, 'sale_date': str(day),
-                    'items': items,
+                    'items': items, 'allow_below_cost': True, 'allow_over_limit': True,   # the shop's own retail order
                 }, first_extra={'shipping_cost': str(o.shipping_cost or 0)} if (o.shipping_cost or 0) > 0 else None)
                 nos = ', '.join(i['tracking_id'] for i in out['invoices'])
                 Order.objects.filter(pk=o.pk).update(trade_invoices=nos[:120], status='CONFIRMED', customer_id=acc.customer_id,
