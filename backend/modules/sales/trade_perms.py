@@ -58,6 +58,7 @@ CATALOG = [
         ('card_voucher', 'Credit Card Voucher', [S, V], ['/admin/trade/card-voucher', '/admin/trade/card-due']),
         ('online_orders', 'Online Orders (shop)', [S, V], ['/admin/trade/online-orders']),
         ('bookers', 'Bookers / Booked Orders', [S, V], ['/admin/trade/bookers']),
+        ('business', 'Business Position (credit, stock, profit)', [V, P], ['/admin/trade/business']),
         ('payment_voucher', 'Payment Voucher', [S, V], ['/admin/trade/payment-voucher']),
         ('expense_voucher', 'Expanse Voucher', [S, V], ['/admin/trade/expense-voucher']),
         ('bank_deposit', 'Bank Deposite', [S, V], []),
@@ -179,6 +180,7 @@ RULES += [('POST', r'^sales/trade-cards/dues/$', None, 'card_voucher', S)]
 RULES += [('GET', r'^sales/trade-online-orders/', None, 'online_orders', V),
           ('POST', r'^sales/trade-online-orders/', None, 'online_orders', S)]
 # Bookers: seeing them / their orders, and changing / cancelling / finalizing (which saves sale invoices).
+RULES += [('GET', r'^sales/trade-business/', None, 'business', V)]
 RULES += [('POST', r'^sales/trade-booked-orders/\d+/finalize/$', None, 'sale', S),   # first: finalizing saves sale invoices
           ('GET', r'^sales/trade-booke(rs|d-orders)/', None, 'bookers', V),
           ('POST', r'^sales/trade-booke(rs|d-orders)/', None, 'bookers', S),

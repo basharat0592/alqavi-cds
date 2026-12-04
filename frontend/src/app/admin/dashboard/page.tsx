@@ -136,7 +136,14 @@ const MENUS: Menu[] = [
     { title: 'Reports', items: [
         { label: 'Data Reports', href: '/admin/trade/reports' },
         SEP,
-        { label: 'Business Summary', href: '/admin/trade/reports?cat=408&report=business_summary' },
+        { label: 'Business Position (summary, balance sheet)', href: '/admin/trade/business' },
+        { label: 'Booker Credit in Market', href: '/admin/trade/business?tab=credit' },
+        { label: 'Company Credit in Market', href: '/admin/trade/business?tab=company_credit' },
+        { label: 'Companies — to pay / to take', href: '/admin/trade/business?tab=suppliers' },
+        { label: 'Stock company-wise (pur. / sale value)', href: '/admin/trade/business?tab=stock' },
+        { label: 'Booker Daily Sale & Profit', href: '/admin/trade/business?tab=sale' },
+        SEP,
+        { label: 'Business Summary (report)', href: '/admin/trade/reports?cat=408&report=business_summary' },
         { label: 'Load Sheet (Saleman)', href: '/admin/trade/reports?cat=408&report=load_sheet' },
         { label: 'Return Summary', href: '/admin/trade/reports?cat=408&report=return_summary' },
         { label: 'Saleman Day Closing', href: '/admin/trade/reports?cat=408&report=saleman_day_closing' },
@@ -531,16 +538,17 @@ function TodayFigures() {
     }, []);
     if (!f || !f.allowed) return null;
     const rep = (key: string) => () => openPopup(`/admin/trade/reports?cat=408&report=${key}`);
+    const biz = (tab: string) => () => openPopup(`/admin/trade/business?tab=${tab}`);
     const credit = f.credit_by_saleman.map((c) => `${c.name}: ${money(c.amount)}`).join('\n');
     const tiles: { label: string; value: number; sub?: string; tone: string; open: () => void; tip?: string }[] = [
-        { label: "Today's Sale", value: f.today_sale, sub: `${f.today_bills} bills`, tone: 'text-[#2B2F8F]', open: rep('saleman_profit') },
+        { label: "Today's Sale", value: f.today_sale, sub: `${f.today_bills} bills`, tone: 'text-[#2B2F8F]', open: biz('sale') },
         { label: "Today's Recovery", value: f.today_recovery, tone: 'text-emerald-700', open: rep('daily_cash_flow') },
-        { label: "Today's Profit", value: f.today_profit, tone: f.today_profit < 0 ? 'text-red-600' : 'text-blue-700', open: rep('saleman_profit') },
-        { label: 'Market Credit', value: f.market_credit, sub: 'to receive', tone: 'text-amber-700', open: rep('credit_saleman'), tip: credit ? `Credit by saleman\n${credit}` : undefined },
-        { label: 'Payable to Suppliers', value: f.payable, sub: 'to pay', tone: 'text-red-600', open: rep('business_summary') },
-        { label: 'Godown Stock', value: f.stock, sub: 'at pur. rate', tone: 'text-slate-800', open: rep('business_summary') },
+        { label: "Today's Profit", value: f.today_profit, tone: f.today_profit < 0 ? 'text-red-600' : 'text-blue-700', open: biz('sale') },
+        { label: 'Market Credit', value: f.market_credit, sub: 'to receive', tone: 'text-amber-700', open: biz('credit'), tip: credit ? `Credit by saleman\n${credit}` : undefined },
+        { label: 'Payable to Suppliers', value: f.payable, sub: 'to pay', tone: 'text-red-600', open: biz('suppliers') },
+        { label: 'Godown Stock', value: f.stock, sub: 'at pur. rate', tone: 'text-slate-800', open: biz('stock') },
         { label: 'Cash in Hand', value: f.cash, tone: f.cash < 0 ? 'text-red-600' : 'text-emerald-700', open: rep('daily_cash_flow') },
-        { label: 'Business Worth', value: f.worth, sub: 'after all dues', tone: 'text-[#2B2F8F]', open: rep('business_summary') },
+        { label: 'Business Worth', value: f.worth, sub: 'after all dues', tone: 'text-[#2B2F8F]', open: biz('summary') },
     ];
     return (
         <div className="mb-3 grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">

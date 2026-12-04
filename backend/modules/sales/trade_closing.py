@@ -25,7 +25,7 @@ from rest_framework import permissions
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
-from .trade_reports import (CASH_ACC, R, Z, _batches, _company, _cust_accounts, _cust_name, _d, _dmy, _f, _ledger,
+from .trade_reports import (CASH_ACC, INV_ACC, R, Z, _batches, _company, _cust_accounts, _cust_name, _d, _dmy, _f, _ledger,
                             _odate, _order_lines, _orders, _out, Ctx)
 
 HALF = Decimal('0.5')
@@ -84,7 +84,7 @@ def _position(ctx, upto):
     bal = defaultdict(lambda: Z)
     for d, no, acc, det, dr, cr, st in _ledger(ctx, upto=upto):
         bal[acc] += dr - cr
-    out = {'payable': Z, 'sup_adv': Z, 'receivable': Z, 'cust_adv': Z, 'cash': [], 'suppliers': []}
+    out = {'payable': Z, 'sup_adv': Z, 'receivable': Z, 'cust_adv': Z, 'cash': [], 'suppliers': [], 'other_rec': [], 'other_pay': []}
     for acc, b in bal.items():
         code = acc.group.code if acc.group_id else None
         if acc.supplier_id:
@@ -101,13 +101,22 @@ def _position(ctx, upto):
         elif code in (1204, 2203):   # cash, cheques in hand, banks (and bank overdrafts)
             if abs(b) >= HALF:
                 out['cash'].append((acc, b))
+        elif abs(b) >= HALF and acc.acc_id != INV_ACC and code != 1201:
+            top = str(code or '')[:1]
+            if top == '1':   # advances, other receivables / assets
+                out['other_rec'].append((acc, b))
+            elif top == '2':   # freight and other payables
+                out['other_pay'].append((acc, -b))
     stock_co = defaultdict(lambda: Z)
     for b in _batches(ctx):
         stock_co[_company(b.product) or '(No company)'] += _d(b.cost_price or b.product.cost_price) * b.quantity
     out['stock'] = sum(stock_co.values(), Z)
     out['stock_co'] = stock_co
     out['cash_total'] = sum((b for _, b in out['cash']), Z)
-    out['worth'] = out['receivable'] + out['sup_adv'] + out['stock'] + out['cash_total'] - out['payable'] - out['cust_adv']
+    out['other_rec_total'] = sum((b for _, b in out['other_rec']), Z)
+    out['other_pay_total'] = sum((b for _, b in out['other_pay']), Z)
+    out['worth'] = (out['receivable'] + out['sup_adv'] + out['stock'] + out['cash_total'] + out['other_rec_total']
+                    - out['payable'] - out['cust_adv'] - out['other_pay_total'])
     return out
 
 
@@ -123,6 +132,10 @@ def r_business_summary(ctx):
         rows.append(R('5', 'Advance paid to suppliers', '', _f(p['sup_adv'])))
     if p['cust_adv'] >= HALF:
         rows.append(R('6', 'Advance received from customers', '', _f(-p['cust_adv'])))
+    for acc, b in sorted(p['other_rec'], key=lambda x: x[0].acc_id):
+        rows.append(R(acc.acc_id, acc.name, 'advance / other receivable', _f(b)))
+    for acc, b in sorted(p['other_pay'], key=lambda x: x[0].acc_id):
+        rows.append(R(acc.acc_id, acc.name, 'other payable', _f(-b)))
     rows.append(R('', 'Business worth (after paying and receiving everything)', '', _f(p['worth']), t='s'))
     rows.append(R('Payable (suppliers, companies, loans)', t='g'))
     for acc, owed in sorted(p['suppliers'], key=lambda x: -x[1]):
