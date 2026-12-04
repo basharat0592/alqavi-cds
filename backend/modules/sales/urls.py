@@ -16,6 +16,7 @@ from .trade_perms import my_permissions, permission_users, permission_user
 from .trade_reports import report_catalog, report_run
 from .trade_dues import late_bills
 from .trade_closing import dashboard_figures
+from . import trade_booker as tb
 from .reports import (
     report_by_area, report_by_user, report_statements, report_returns_summary,
     report_delivery, report_ledger,
@@ -58,6 +59,21 @@ urlpatterns = [
     path('trade-reports/catalog/', report_catalog, name='trade-report-catalog'),
     path('trade-reports/run/', report_run, name='trade-report-run'),
     path('trade-reports/dashboard/', dashboard_figures, name='trade-report-dashboard'),
+    # Order booker app (the booker's login) and the office side
+    path('trade-booker/me/', tb.booker_me),
+    path('trade-booker/shops/', tb.booker_shops),
+    path('trade-booker/products/', tb.booker_products),
+    path('trade-booker/order/', tb.booker_order),
+    path('trade-booker/visit/', tb.booker_visit),
+    path('trade-booker/ping/', tb.booker_ping),
+    path('trade-booker/orders/', tb.booker_orders),
+    path('trade-bookers/', tb.bookers_list),
+    path('trade-bookers/<int:pk>/setup/', tb.booker_setup),
+    path('trade-bookers/<int:pk>/day/', tb.booker_day),
+    path('trade-booked-orders/', tb.booked_orders),
+    path('trade-booked-orders/<int:pk>/', tb.booked_orders),
+    path('trade-booked-orders/<int:pk>/cancel/', tb.booked_cancel),
+    path('trade-booked-orders/<int:pk>/finalize/', tb.booked_finalize),
     path('trade-dues/late-bills/', late_bills, name='trade-late-bills'),
     path('trade-permissions/users/', permission_users, name='trade-permission-users'),
     path('trade-permissions/users/<int:user_id>/', permission_user, name='trade-permission-user'),

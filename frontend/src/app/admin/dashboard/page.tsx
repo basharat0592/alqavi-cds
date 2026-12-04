@@ -119,6 +119,8 @@ const MENUS: Menu[] = [
         { label: 'Partners & Investors Report', href: '/admin/trade/partnership?tab=report&show=both' },
         SEP,
         { label: 'Online Orders (shop)', href: '/admin/trade/online-orders' },
+        { label: 'Booked Orders (bookers)', href: '/admin/trade/bookers' },
+        { label: 'Bookers — app logins, routes, map', href: '/admin/trade/bookers?tab=bookers' },
         { label: 'Donation', href: '/admin/trade/donation' },
     ] },
     { title: 'Setup', items: [
@@ -150,8 +152,10 @@ const num0 = (v: any) => { const n = parseFloat(v); return isFinite(n) ? n : 0; 
 function MenuBar({ counts }: { counts?: { expiry: number; low: number } }) {
     const [cardDue, setCardDue] = useState<number | null>(null);
     const [shopNew, setShopNew] = useState<number | null>(null);   // shop orders waiting in Online Orders
+    const [booked, setBooked] = useState<number | null>(null);     // bookers' orders waiting to be finalized
     useEffect(() => {
         const load = () => {
+            api.get('v1/sales/trade-booked-orders/').then(({ data }) => setBooked(num0(data.waiting))).catch(() => setBooked(null));
             api.get('v1/sales/trade-cards/dues/').then(({ data }) => setCardDue(num0(data.alert))).catch(() => setCardDue(null));
             api.get('v1/sales/trade-online-orders/', { params: { show: 'new' } }).then(({ data }) => setShopNew(num0(data.waiting))).catch(() => setShopNew(null));
         };
@@ -243,6 +247,14 @@ function MenuBar({ counts }: { counts?: { expiry: number; low: number } }) {
                         className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 text-[14px] font-semibold text-white ${shopNew ? 'animate-pulse border-emerald-300 bg-emerald-600 hover:bg-emerald-500' : 'border-white/30 bg-white/10 hover:bg-white/20'}`}>
                         <ShoppingBag size={15} /> Online Orders
                         <span className={`min-w-[26px] rounded-full px-1.5 text-center text-[12px] font-bold ${shopNew ? 'bg-white text-emerald-700' : 'bg-white/25'}`}>{shopNew}</span>
+                    </button>
+                )}
+                {/* Orders the bookers booked at the shops, waiting to be finalized into sale invoices. */}
+                {booked !== null && (
+                    <button type="button" onClick={() => openPopup('/admin/trade/bookers')} title="Orders booked by the order bookers — finalize them into sale invoices"
+                        className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 text-[14px] font-semibold text-white ${booked ? 'animate-pulse border-sky-300 bg-sky-600 hover:bg-sky-500' : 'border-white/30 bg-white/10 hover:bg-white/20'}`}>
+                        <ClipboardList size={15} /> Booked Orders
+                        <span className={`min-w-[26px] rounded-full px-1.5 text-center text-[12px] font-bold ${booked ? 'bg-white text-sky-700' : 'bg-white/25'}`}>{booked}</span>
                     </button>
                 )}
                 {/* Credit card due dates: red from 4 days before (as the Expiry List). */}

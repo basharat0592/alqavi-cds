@@ -140,6 +140,12 @@ class SalesStaff(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
         related_name='tenant_sales_staff'
     )
+    # Order booker: the login of the booker app, the companies whose products he books
+    # (none = all) and his route (the areas of his shops; none = every shop).
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name='booker_profile')
+    companies = models.ManyToManyField('company.Company', blank=True, related_name='bookers')
+    areas = models.ManyToManyField('company.Area', blank=True, related_name='bookers')
 
     class Meta:
         db_table = 'sales_staff'
@@ -1124,3 +1130,77 @@ class Donation(models.Model):
     class Meta:
         db_table = 'trade_donations'
         ordering = ['-date', '-id']
+
+
+
+# ───────────────────────── Order booker app ─────────────────────────
+# The booker goes shop to shop with the phone app: books orders (they wait here until the
+# office finalises them into Trade sale invoices), marks shops with no order / closed, and
+# the app sends his location while it is open.
+
+class BookedOrder(models.Model):
+    STATUS = [('booked', 'Booked'), ('finalized', 'Finalized'), ('cancelled', 'Cancelled')]
+    staff = models.ForeignKey(SalesStaff, on_delete=models.PROTECT, related_name='booked_orders')
+    account = models.ForeignKey('company.LedgerAccount', on_delete=models.PROTECT, related_name='booked_orders')
+    status = models.CharField(max_length=12, choices=STATUS, default='booked', db_index=True)
+    booked_at = models.DateTimeField(default=timezone.now, db_index=True)   # on the phone (an order made offline keeps its time)
+    lat = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    lng = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    accuracy = models.PositiveIntegerField(null=True, blank=True)            # metres
+    note = models.CharField(max_length=255, blank=True, default='')
+    total = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    invoices = models.CharField(max_length=120, blank=True, default='')      # the S-invoices it became
+    client_ref = models.CharField(max_length=40, unique=True, null=True, blank=True)   # sent twice (offline sync) = saved once
+    finalized_at = models.DateTimeField(null=True, blank=True)
+    finalized_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    tenant = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'trade_booked_orders'
+        ordering = ['-booked_at']
+
+
+class BookedOrderItem(models.Model):
+    order = models.ForeignKey(BookedOrder, on_delete=models.CASCADE, related_name='items')
+    product = models.ForeignKey(Product, on_delete=models.PROTECT)
+    quantity = models.PositiveIntegerField(default=0)
+    bonus_quantity = models.PositiveIntegerField(default=0)
+    price = models.DecimalField(max_digits=10, decimal_places=2, default=0)       # TP
+    discount = models.DecimalField(max_digits=10, decimal_places=2, default=0)    # amount on the line
+
+    class Meta:
+        db_table = 'trade_booked_order_items'
+
+
+class BookerVisit(models.Model):
+    KINDS = [('order', 'Order booked'), ('no_order', 'No order'), ('closed', 'Shop closed'), ('visit', 'Visited')]
+    staff = models.ForeignKey(SalesStaff, on_delete=models.CASCADE, related_name='visits')
+    account = models.ForeignKey('company.LedgerAccount', on_delete=models.CASCADE, related_name='booker_visits')
+    kind = models.CharField(max_length=10, choices=KINDS, default='visit')
+    at = models.DateTimeField(default=timezone.now, db_index=True)
+    lat = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    lng = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    accuracy = models.PositiveIntegerField(null=True, blank=True)
+    note = models.CharField(max_length=255, blank=True, default='')
+    booked_order = models.ForeignKey(BookedOrder, on_delete=models.SET_NULL, null=True, blank=True, related_name='visits')
+    client_ref = models.CharField(max_length=40, unique=True, null=True, blank=True)
+    tenant = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='+')
+
+    class Meta:
+        db_table = 'trade_booker_visits'
+        ordering = ['at']
+
+
+class BookerPing(models.Model):
+    """The booker's location, sent by the app every couple of minutes while it is open."""
+    staff = models.ForeignKey(SalesStaff, on_delete=models.CASCADE, related_name='pings')
+    at = models.DateTimeField(default=timezone.now, db_index=True)
+    lat = models.DecimalField(max_digits=9, decimal_places=6)
+    lng = models.DecimalField(max_digits=9, decimal_places=6)
+    accuracy = models.PositiveIntegerField(null=True, blank=True)
+    battery = models.PositiveSmallIntegerField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'trade_booker_pings'
+        ordering = ['at']
