@@ -133,6 +133,12 @@ const MENUS: Menu[] = [
     ] },
     { title: 'Reports', items: [
         { label: 'Data Reports', href: '/admin/trade/reports' },
+        SEP,
+        { label: 'Business Summary', href: '/admin/trade/reports?cat=408&report=business_summary' },
+        { label: 'Load Sheet (Saleman)', href: '/admin/trade/reports?cat=408&report=load_sheet' },
+        { label: 'Return Summary', href: '/admin/trade/reports?cat=408&report=return_summary' },
+        { label: 'Saleman Day Closing', href: '/admin/trade/reports?cat=408&report=saleman_day_closing' },
+        { label: 'Daily Cash Flow (Cash Closing)', href: '/admin/trade/reports?cat=408&report=daily_cash_flow' },
     ] },
     { title: 'About', items: [
         { label: 'About Me', action: 'about' },
@@ -494,6 +500,50 @@ const DASH_CSS = `
 `;
 
 /* ───────────────────────── Page ───────────────────────── */
+/* ───────────────────────── Today's figures ─────────────────────────
+   Today's sale / recovery / profit and the business position (408 reports), each tile
+   opening its report. Shown only to logins allowed the Business Summary. */
+type Figs = {
+    allowed: boolean; today_sale: number; today_bills: number; today_profit: number; today_recovery: number;
+    market_credit: number; payable: number; stock: number; cash: number; worth: number;
+    credit_by_saleman: { name: string; amount: number }[];
+};
+const money = (v: number) => Math.round(v || 0).toLocaleString('en-US');
+function TodayFigures() {
+    const [f, setF] = useState<Figs | null>(null);
+    useEffect(() => {
+        const load = () => api.get('v1/sales/trade-reports/dashboard/').then(({ data }) => setF(data)).catch(() => setF(null));
+        load();
+        window.addEventListener('focus', load);
+        return () => window.removeEventListener('focus', load);
+    }, []);
+    if (!f || !f.allowed) return null;
+    const rep = (key: string) => () => openPopup(`/admin/trade/reports?cat=408&report=${key}`);
+    const credit = f.credit_by_saleman.map((c) => `${c.name}: ${money(c.amount)}`).join('\n');
+    const tiles: { label: string; value: number; sub?: string; tone: string; open: () => void; tip?: string }[] = [
+        { label: "Today's Sale", value: f.today_sale, sub: `${f.today_bills} bills`, tone: 'text-[#2B2F8F]', open: rep('saleman_profit') },
+        { label: "Today's Recovery", value: f.today_recovery, tone: 'text-emerald-700', open: rep('daily_cash_flow') },
+        { label: "Today's Profit", value: f.today_profit, tone: f.today_profit < 0 ? 'text-red-600' : 'text-blue-700', open: rep('saleman_profit') },
+        { label: 'Market Credit', value: f.market_credit, sub: 'to receive', tone: 'text-amber-700', open: rep('credit_saleman'), tip: credit ? `Credit by saleman\n${credit}` : undefined },
+        { label: 'Payable to Suppliers', value: f.payable, sub: 'to pay', tone: 'text-red-600', open: rep('business_summary') },
+        { label: 'Godown Stock', value: f.stock, sub: 'at pur. rate', tone: 'text-slate-800', open: rep('business_summary') },
+        { label: 'Cash in Hand', value: f.cash, tone: f.cash < 0 ? 'text-red-600' : 'text-emerald-700', open: rep('daily_cash_flow') },
+        { label: 'Business Worth', value: f.worth, sub: 'after all dues', tone: 'text-[#2B2F8F]', open: rep('business_summary') },
+    ];
+    return (
+        <div className="mb-3 grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+            {tiles.map((t) => (
+                <button key={t.label} type="button" onClick={t.open} title={t.tip || `Open the report — ${t.label}`}
+                    className="flex min-w-0 flex-col items-start rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#2B2F8F]/40 hover:shadow-md">
+                    <span className="w-full truncate text-[11px] font-bold uppercase tracking-wide text-slate-500">{t.label}</span>
+                    <span className={`w-full truncate text-[19px] font-black tabular-nums leading-tight ${t.tone}`}>{money(t.value)}</span>
+                    {t.sub && <span className="w-full truncate text-[10.5px] font-semibold text-slate-400">{t.sub}</span>}
+                </button>
+            ))}
+        </div>
+    );
+}
+
 export default function AdminDashboard() {
     // Cheques received and due to be cashed (cash date reached): a red alert.
     const [chq, setChq] = useState<{ due: number; amount: number; names: string[] }>({ due: 0, amount: 0, names: [] });
@@ -568,6 +618,8 @@ export default function AdminDashboard() {
                                     </div>
                                 </div>
                             </div>
+
+                            <TodayFigures />
 
                             {/* Colour-coded button columns (matches the legacy layout) */}
                             <div className="grid shrink-0 grid-cols-2 gap-3 md:grid-cols-5 lg:min-h-0 lg:flex-[4] lg:grid-rows-4 lg:gap-3">

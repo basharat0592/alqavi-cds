@@ -100,6 +100,12 @@ export default function TradeReports() {
 
     const [fromOn, setFromOn] = useState(true); const [from, setFrom] = useState(yearStart);
     const [toOn, setToOn] = useState(true); const [to, setTo] = useState(today);
+    // The day's reports (load sheet, returns, saleman day closing, cash closing) open on today.
+    useEffect(() => {
+        if (['load_sheet', 'return_summary', 'saleman_day_closing', 'daily_cash_flow'].includes(type)) {
+            const d = today(); setFrom(d); setTo(d); setFromOn(true); setToOn(true);
+        }
+    }, [type]); // eslint-disable-line react-hooks/exhaustive-deps
     const [staffId, setStaffId] = useState('');
     const [cheque, setCheque] = useState('');
     const [fy, setFy] = useState('');

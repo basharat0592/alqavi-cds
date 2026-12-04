@@ -1946,7 +1946,22 @@ CATEGORIES = [
         ('card_pl', 'Credit Card Profit and Loss (Company-wise)', [F_D, 'find?:company'], 'rpt_profit_loss'),
         ('card_pl_detail', 'Credit Card Profit and Loss (Detail)', [F_D, 'find?:company'], 'rpt_profit_loss'),
     ]),
+    # The distributor's day: load the bills, take the returns back, close each saleman, close the cash.
+    ('408', '408-Day Closing / Business', [
+        ('business_summary', 'Business Summary (what the business is worth)', [F_D], 'rpt_balance_sheet'),
+        ('credit_saleman', 'Market Credit by Saleman', [F_D, F_S, F_A], 'rpt_account_balances'),
+        None,
+        ('load_sheet', 'Load Sheet (Saleman Stock Issue Summary)', [F_D, F_S, F_A], 'rpt_delivery_challan'),
+        ('return_summary', 'Return Summary (for the godown)', [F_D, F_S], 'rpt_sale_return'),
+        None,
+        ('saleman_day_closing', 'Saleman Day Closing (cash to take)', [F_D, 'staff!'], 'rpt_sale_saleman'),
+        ('daily_cash_flow', 'Daily Cash Flow (cash closing)', [F_D], 'rpt_journal'),
+        None,
+        ('saleman_profit', 'Saleman-wise Sale and Profit', [F_D, F_S, F_A], 'rpt_profit_loss'),
+    ]),
 ]
+from .trade_closing import (r_business_summary, r_credit_saleman, r_daily_cash_flow, r_load_sheet,  # noqa: E402
+                            r_return_summary, r_saleman_day_closing, r_saleman_profit)
 _EXTRA = {
     'po_date': _mk_pur('K', 'date'), 'po_invoice': _mk_pur('K', 'invoice'), 'po_supplier': _mk_pur('K', 'supplier'),
     'pur_date': _mk_pur('P', 'date'), 'pur_invoice': _mk_pur('P', 'invoice'), 'pur_product': _mk_pur('P', 'product'), 'pur_supplier': _mk_pur('P', 'supplier'),
